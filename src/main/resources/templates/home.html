@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -84,8 +84,9 @@
         <p>登录成功，现在您已进入系统</p>
         
         <div class="user-info">
-            <p><strong>用户名:</strong> <span th:text="${#authentication.principal.username}">Username</span></p>
-            <p><strong>认证状态:</strong> <span th:text="${#authentication.authenticated}">true</span></p>
+            <p sec:authorize="isAuthenticated()"><strong>用户名:</strong> <span sec:authentication="name">Username</span></p>
+            <p sec:authorize="isAuthenticated()"><strong>认证状态:</strong> <span th:text="${#authentication.authenticated}">true</span></p>
+            <p sec:authorize="isAnonymous()"><strong>当前状态:</strong> 未登录（请先登录）</p>
         </div>
         
         <a href="/logout" class="logout-btn">登出</a>

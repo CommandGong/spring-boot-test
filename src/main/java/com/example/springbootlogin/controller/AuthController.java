@@ -1,13 +1,15 @@
 package com.example.springbootlogin.controller;
 
 import com.example.springbootlogin.dto.LoginRequest;
-import com.example.springbootlogin.dto.LoginResponse;
 import com.example.springbootlogin.dto.RegisterRequest;
 import com.example.springbootlogin.entity.User;
+import com.example.springbootlogin.config.JwtAuthenticationFilter;
 import com.example.springbootlogin.service.JwtTokenProvider;
 import com.example.springbootlogin.service.UserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -80,7 +82,15 @@ public class AuthController {
             response.put("email", user.getEmail());
             response.put("fullName", user.getFullName());
 
-            return ResponseEntity.ok(response);
+            ResponseCookie cookie = ResponseCookie.from(JwtAuthenticationFilter.JWT_COOKIE_NAME, token)
+                    .httpOnly(true)
+                    .path("/")
+                    .sameSite("Lax")
+                    .build();
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                    .body(response);
         } catch (Exception e) {
             log.error("Login error: {}", e.getMessage());
             Map<String, Object> error = new HashMap<>();
