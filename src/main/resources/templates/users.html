@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users - Spring Boot Login</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 28px 16px;
+        }
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            padding: 22px;
+        }
+        .header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        h1 { font-size: 22px; color: #222; }
+        .nav a {
+            display: inline-block;
+            text-decoration: none;
+            color: #667eea;
+            font-weight: 600;
+            margin-left: 12px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin: 12px 0 18px;
+        }
+        .stat {
+            background: #f6f7ff;
+            border: 1px solid #e6e7ff;
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .stat .label { color: #444; font-size: 12px; }
+        .stat .value { margin-top: 6px; font-size: 20px; font-weight: 700; color: #222; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 10px;
+        }
+        thead th {
+            text-align: left;
+            font-size: 12px;
+            letter-spacing: .02em;
+            color: #444;
+            background: #f5f5f5;
+            padding: 12px 10px;
+            border-bottom: 1px solid #e8e8e8;
+        }
+        tbody td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #222;
+            font-size: 14px;
+            vertical-align: top;
+        }
+        tbody tr:hover { background: #fafaff; }
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .badge.active { background: #e8f5e9; color: #1b5e20; }
+        .badge.inactive { background: #ffebee; color: #b71c1c; }
+        .muted { color: #666; font-size: 13px; margin-top: 8px; }
+        @media (max-width: 720px) {
+            .stats { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>用户列表</h1>
+        <div class="nav">
+            <a href="/home">Home</a>
+            <a href="/logout">Logout</a>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat">
+            <div class="label">总用户数</div>
+            <div class="value" th:text="${totalUsers}">0</div>
+        </div>
+        <div class="stat">
+            <div class="label">Active 用户数</div>
+            <div class="value" th:text="${activeUsers}">0</div>
+        </div>
+        <div class="stat">
+            <div class="label">Inactive 用户数</div>
+            <div class="value" th:text="${inactiveUsers}">0</div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th style="width: 20%;">Username</th>
+            <th style="width: 30%;">Email</th>
+            <th style="width: 20%;">Created</th>
+            <th style="width: 15%;">Active</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="user : ${users}">
+            <td th:text="${user.username}">admin</td>
+            <td th:text="${user.email}">admin@example.com</td>
+            <td th:text="${user.createdAt}">2026-01-01T12:00</td>
+            <td>
+                <span th:if="${user.isActive}" class="badge active">ACTIVE</span>
+                <span th:unless="${user.isActive}" class="badge inactive">INACTIVE</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div class="muted">说明：页面不会展示密码字段。</div>
+</div>
+</body>
+</html>
+

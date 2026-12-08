@@ -25,7 +25,9 @@ dependency-reduced-pom.xml
 # Build output
 build/
 bin/
-
+logs/
+log/
+.aidoc/
 # Environment
 .env
 .env.local
