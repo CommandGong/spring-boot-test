@@ -31,3 +31,4 @@ log/
 # Environment
 .env
 .env.local
+/.devcontainer/.secrets/
