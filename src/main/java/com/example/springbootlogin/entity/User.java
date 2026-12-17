@@ -31,6 +31,11 @@ public class User {
     @Column(name = "full_name")
     private String fullName;
 
+    @Column(name = "is_admin")
+    @Builder.Default
+    private Boolean isAdmin = false;
+
+    @Builder.Default
     @Column(name = "is_active")
     private Boolean isActive = true;
 

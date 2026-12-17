@@ -1,104 +1,56 @@
-# Spring Boot Login Authentication Project
+# Spring Boot 多前端登录练习
 
-这是一个基于Spring Boot + JPA + MySQL的登录认证项目。
+用 Java 17、Spring Boot 3.2.5、Spring Security、JPA 和 MySQL 8 实现同站点共享登录。两个前端都请求同一个认证服务，浏览器自动携带该服务的 HttpOnly Cookie。也可以用 Authorization 请求头传 Bearer JWT，显式请求头优先。
 
-## 功能特性
+## 运行
 
-- ✅ 用户注册 (Register)
-- ✅ 用户登录 (Login)
-- ✅ JWT Token生成和验证
-- ✅ 密码加密 (BCrypt)
-- ✅ 用户数据验证
+1. 在 MySQL 执行 `CREATE DATABASE IF NOT EXISTS springboot_login;`。默认连接 localhost:3306，用户 root，密码从 DB_PASSWORD 读取，默认空。Hibernate 的 ddl-auto=update 会创建表或补充 is_admin 列，已有账号默认按普通用户处理。
+2. 使用 JDK 17 和 Maven 运行 `mvn test`。AuthApiTest 用模拟仓库，不依赖 MySQL。
+3. 运行 `mvn spring-boot:run`。未配置 JWT_SECRET 时，重启会生成新密钥，旧令牌失效。需要持久密钥时请设置至少 32 字节的随机密钥。
 
-## 技术栈
+## 动手验证
 
-- Spring Boot 3.1.5
-- Spring Security
-- Spring Data JPA
-- MySQL 8.0
-- JWT (JSON Web Token)
-- Lombok
-- Maven
+先在 PowerShell 注册自己的练习账号，密码至少 8 个字符。
 
-## 项目结构
-
-```
-src/
-├── main/
-│   ├── java/com/example/springbootlogin/
-│   │   ├── entity/           # 数据实体类
-│   │   ├── repository/       # 数据访问层
-│   │   ├── service/          # 业务逻辑层
-│   │   ├── controller/       # 控制层
-│   │   ├── dto/              # 数据传输对象
-│   │   ├── config/           # 配置类
-│   │   └── SpringbootLoginApplication.java
-│   └── resources/
-│       ├── application.yml   # 应用配置
-│       └── schema.sql        # 数据库初始化SQL
-└── test/
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/register -ContentType application/json -Body '{"username":"alice","email":"alice@example.com","password":"practice123"}'
 ```
 
-## 数据库配置
+打开 [统一登录页](http://localhost:8080/login) 登录。在同一浏览器的两个前端页面（localhost:5173 和 localhost:3000）分别运行下面的代码。没有前端时也可以在登录后的首页控制台运行。所有地址统一使用 localhost。
 
-默认配置：
-- Host: localhost
-- Port: 3306
-- Database: springboot_login
-- Username: root
-- Password: root
+```js
+async function read(path) {
+  const res = await fetch('http://localhost:8080' + path, { credentials: 'include' });
+  console.log(res.status, await res.json());
+}
+await read('/api/auth/me');
+await read('/api/admin/users/stats');
+```
 
-可在 `application.yml` 中修改数据库连接信息。
-
-## 快速开始
-
-### 1. 创建数据库
-
-在MySQL中执行以下命令创建数据库和表：
+第一次应看到 USER、profile:read 和管理接口的 403。未登录时返回 401。接着在本地练习库执行以下 SQL，再运行上述两次请求。
 
 ```sql
-CREATE DATABASE IF NOT EXISTS springboot_login;
-USE springboot_login;
-
-CREATE TABLE IF NOT EXISTS users (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  username VARCHAR(50) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
-  email VARCHAR(100) UNIQUE NOT NULL,
-  full_name VARCHAR(100),
-  is_active BOOLEAN DEFAULT true,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_username (username),
-  INDEX idx_email (email)
-);
+UPDATE springboot_login.users SET is_admin = true WHERE username = 'alice';
 ```
 
-### 2. 编译项目
+这次应看到 ADMIN、profile:read、users:read，以及用户统计。把 is_active 改为 false 后，同一令牌应返回 401。练习结束后恢复账号。
 
-```bash
-mvn clean compile
+```sql
+UPDATE springboot_login.users SET is_admin = false, is_active = true WHERE username = 'alice';
 ```
 
-### 3. 构建项目
+## 读代码的顺序
 
-```bash
-mvn clean package
-```
+1. AuthController.login 调用 AuthenticationManager，BCrypt 校验密码，JwtTokenProvider 签发有效期 24 小时的 JWT。
+2. JwtAuthenticationFilter 解析令牌，CustomUserDetailsService 每次从数据库读取账号状态并分配权限。
+3. SecurityConfig 要求 /users 和 /api/admin/** 具备 users:read。前端可以按权限隐藏按钮，后端独立执行权限检查。
+4. 在 AuthApiTest 中增加一个权限测试，再尝试给新接口添加权限。
 
-### 4. 运行项目
+## 适用范围
 
-```bash
-mvn spring-boot:run
-```
-
-或
-
-```bash
-java -jar target/springboot-login-1.0.0.jar
-```
-
-项目默认运行在 `http://localhost:8080`
+- 用 SSO_ORIGINS 配置逗号分隔的可信前端来源。浏览器使用 Cookie 时必须带 credentials。localhost 不同端口共享 Cookie，仅在可信本地服务上练习。
+- 首页退出表单通过 POST /logout 清除浏览器 Cookie，已复制的 Bearer JWT 在到期前仍可使用。浏览器端无需把 token 存入 localStorage。
+- 本例面向同站点应用。独立域名或第三方客户端可进一步练习 OpenID Connect 授权码流程和 PKCE。
 
 ## API端点
 
@@ -167,36 +119,6 @@ Authorization: Bearer <token>
 }
 ```
 
-## 示例用户
-
-数据库初始化时会创建一个示例用户：
-- Username: `admin`
-- Password: `admin123`
-- Email: `admin@example.com`
-
-## 常见问题
-
-### MySQL连接失败
-
-确保MySQL服务正在运行，并且连接参数在 `application.yml` 中正确配置。
-
-### JWT Secret不安全
-
-在生产环境中，应该将JWT secret存储在环境变量或密钥管理系统中，而不是在配置文件中。
-
-### CORS问题
-
-如需跨域访问，可在适当的位置添加CORS配置。
-
-## 后续改进建议
-
-1. 添加用户刷新Token功能
-2. 实现用户登出功能
-3. 添加权限管理和角色控制
-4. 实现用户信息更新接口
-5. 添加邮箱验证功能
-6. 实现单点登录（SSO）功能
-
 ## License
 
-MIT 
+MIT
