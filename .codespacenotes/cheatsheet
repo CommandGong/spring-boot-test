@@ -1,0 +1,10 @@
+CODEX_BIN=$(find ~/.vscode-remote/extensions/openai.chatgpt-*/bin/ \
+-type f -name codex | head -1)
+
+echo "$CODEX_BIN"
+
+
+SQL CMD: 
+
+ mysql -h mysql -u springboot -p springboot_login
+ printenv SPRING_DATASOURCE_PASSWORD
