@@ -16,3 +16,5 @@ CREATE TABLE IF NOT EXISTS users (
   INDEX idx_username (username),
   INDEX idx_email (email)
 );
+INSERT INTO users (username, password, email, full_name, is_active)
+VALUES ('admin', '$2a$10$slYQmyNdGzin7olVN3p5Be7DlH.PKZbv5H8KnzzVgXXbVxzy990qm', 'admin@example.com', 'Admin User', true);

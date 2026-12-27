@@ -14,6 +14,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.cors.CorsConfiguration;
@@ -64,6 +66,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/api/**", cors);
         source.registerCorsConfiguration("/logout", cors);
 
+        var apiLogout = new AntPathRequestMatcher("/api/auth/logout", "POST");
         http
                 .cors(c -> c.configurationSource(source))
                 .csrf(c -> c.ignoringRequestMatchers("/api/auth/login", "/api/auth/register"))
@@ -80,7 +83,7 @@ public class SecurityConfig {
                         }))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login").permitAll()
+                        .requestMatchers("/login", "/register", "/api-docs.html").permitAll()
                         .requestMatchers("/").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
                         .requestMatchers("/users", "/api/admin/**").hasAuthority("users:read")
@@ -91,17 +94,22 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout
-                        .logoutUrl("/logout")
+                        .logoutRequestMatcher(new OrRequestMatcher(
+                                new AntPathRequestMatcher("/logout", "POST"), apiLogout))
                         .logoutSuccessHandler((request, response, authentication) -> {
                             ResponseCookie cookie = ResponseCookie.from(JwtAuthenticationFilter.JWT_COOKIE_NAME, "")
                                     .httpOnly(true)
+                                    .secure(request.isSecure())
                                     .path("/")
                                     .maxAge(0)
                                     .sameSite("Lax")
                                     .build();
                             response.addHeader("Set-Cookie", cookie.toString());
-                            response.setStatus(HttpServletResponse.SC_FOUND);
-                            response.setHeader("Location", "/login?logout");
+                            if (apiLogout.matches(request)) {
+                                response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                            } else {
+                                response.sendRedirect(request.getContextPath() + "/login?logout");
+                            }
                         })
                         .permitAll()
                 );

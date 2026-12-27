@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({AuthController.class, AdminController.class})
+@WebMvcTest({AuthController.class, AdminController.class, PageController.class})
 @Import({
         SecurityConfig.class,
         CustomUserDetailsService.class,
@@ -89,6 +89,61 @@ class AuthApiTest {
         alice.setIsActive(false);
         mvc.perform(get("/api/auth/validate").cookie(cookie))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void guestsCanOpenRegistrationAndCreateAnAccount() throws Exception {
+        mvc.perform(get("/register"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("register"));
+
+        when(users.save(org.mockito.ArgumentMatchers.any(User.class))).thenAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            Assertions.assertTrue(encoder.matches("practice123", user.getPassword()));
+            Assertions.assertFalse(user.getIsAdmin());
+            user.setId(7L);
+            return user;
+        });
+        String registration = """
+                {"username":"bob","email":"bob@example.com","password":"practice123"}
+                """;
+        mvc.perform(post("/api/auth/register").contentType("application/json").content(registration))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.username").value("bob"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        when(users.existsByEmail("bob@example.com")).thenReturn(true);
+        mvc.perform(post("/api/auth/register").contentType("application/json").content(registration))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void browserAndApiLogoutClearLoginCookie() throws Exception {
+        var login = mvc.perform(post("/api/auth/login").contentType("application/json")
+                        .content("{\"username\":\"alice\",\"password\":\"practice123\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        Cookie jwt = login.getCookie("JWT_TOKEN");
+        mvc.perform(get("/home").cookie(jwt))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("action=\"/logout\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")));
+        for (String path : new String[]{"/logout", "/api/auth/logout"}) {
+            mvc.perform(post(path).cookie(jwt)).andExpect(status().isForbidden());
+            var csrf = mvc.perform(get("/api/auth/csrf").cookie(jwt))
+                    .andExpect(status().isOk()).andReturn();
+            var data = new ObjectMapper().readTree(csrf.getResponse().getContentAsString());
+            var result = mvc.perform(post(path).cookie(jwt)
+                            .session((org.springframework.mock.web.MockHttpSession) csrf.getRequest().getSession(false))
+                            .header(data.get("headerName").asText(), data.get("token").asText()))
+                    .andExpect(cookie().maxAge("JWT_TOKEN", 0))
+                    .andExpect(cookie().path("JWT_TOKEN", "/"));
+            if (path.equals("/logout")) {
+                result.andExpect(redirectedUrl("/login?logout"));
+            } else {
+                result.andExpect(status().isNoContent());
+            }
+        }
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
     @Test

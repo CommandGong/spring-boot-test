@@ -10,7 +10,11 @@
 
 ## 动手验证
 
-先在 PowerShell 注册自己的练习账号，密码至少 8 个字符。
+在[登录页](http://localhost:8080/login)点击“立即注册”，填写用户名、邮箱和至少 8 个字符的密码。注册成功后会返回登录页，可以用新账号登录。
+
+注册沿用 `schema.sql` 中的 `users` 表及用户名、邮箱唯一约束，本次无需数据库迁移。
+
+也可以通过 PowerShell 注册练习账号。
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/register -ContentType application/json -Body '{"username":"alice","email":"alice@example.com","password":"practice123"}'
@@ -50,6 +54,7 @@ UPDATE springboot_login.users SET is_admin = false, is_active = true WHERE usern
 
 - 用 SSO_ORIGINS 配置逗号分隔的可信前端来源。浏览器使用 Cookie 时必须带 credentials。localhost 不同端口共享 Cookie，仅在可信本地服务上练习。
 - 首页退出表单通过 POST /logout 清除浏览器 Cookie，已复制的 Bearer JWT 在到期前仍可使用。浏览器端无需把 token 存入 localStorage。
+- 前端应用可带 Cookie 请求 `GET /api/auth/csrf`，按返回的 `headerName` 和 `token` 设置请求头，再带 Cookie 提交 `POST /api/auth/logout`。成功返回 HTTP 204。完整调用示例见[本地 API 文档](http://localhost:8080/api-docs.html#admin)。
 - 本例面向同站点应用。独立域名或第三方客户端可进一步练习 OpenID Connect 授权码流程和 PKCE。
 
 ## API端点

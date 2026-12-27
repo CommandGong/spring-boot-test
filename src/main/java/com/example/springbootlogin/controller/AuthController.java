@@ -10,6 +10,7 @@ import org.springframework.http.*;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.*;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -61,6 +62,11 @@ public class AuthController {
     }
 
     public record LoginResult(String message, String token, String username, String email, String fullName) {}
+
+    @GetMapping("/csrf")
+    public Map<String, String> csrf(CsrfToken csrf) {
+        return Map.of("headerName", csrf.getHeaderName(), "token", csrf.getToken());
+    }
 
     @GetMapping({"/validate", "/me"})
     public Map<String, Object> me(Authentication auth) {

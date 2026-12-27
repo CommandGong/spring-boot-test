@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SSO API 接入文档</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: #1b3139;
+        background: #fafbf9;
+        font: 16px/1.75 system-ui, sans-serif;
+      }
+
+      header {
+        border-bottom: 1px solid #ced9d7;
+        padding: 18px max(5vw, calc((100vw - 1040px) / 2));
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+      }
+
+      a {
+        color: #086657;
+        text-underline-offset: 4px;
+      }
+
+      main {
+        max-width: 1040px;
+        margin: 42px auto;
+        padding: 0 24px;
+        display: grid;
+        grid-template-columns: 155px minmax(0, 1fr);
+        gap: 36px;
+      }
+
+      nav a {
+        display: block;
+        margin: 8px 0;
+      }
+
+      h1 {
+        font-size: clamp(2rem, 5vw, 3rem);
+        margin: 0;
+      }
+
+      h2 {
+        border-bottom: 1px solid #ced9d7;
+        padding-bottom: 8px;
+        margin-top: 36px;
+      }
+
+      h3 {
+        font: 600 1rem/1.6 monospace;
+        margin: 26px 0 4px;
+      }
+
+      p {
+        margin: 8px 0 16px;
+      }
+
+      pre {
+        overflow: auto;
+        background: #183238;
+        color: #ecf5f0;
+        padding: 18px;
+        border-radius: 8px;
+        line-height: 1.55;
+      }
+
+      @media (max-width: 700px) {
+        main {
+          display: block;
+          margin-top: 18px;
+        }
+
+        nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-bottom: 18px;
+        }
+
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>SSO 开发文档</strong>
+      <a href="/login">前往登录</a>
+    </header>
+    <main>
+      <nav aria-label="页内目录">
+        <a href="#browser">浏览器接入</a>
+        <a href="#api">认证接口</a>
+        <a href="#admin">管理与退出</a>
+      </nav>
+      <article>
+        <h1>SSO API 接入指南</h1>
+        <p>
+          应用可以通过 SSO 服务确认当前用户的身份、角色和权限。
+          以下路径均相对于 SSO 服务地址。
+        </p>
+
+        <h2 id="browser">在另一个应用识别已登录用户</h2>
+        <p>
+          先在同一浏览器打开 SSO 的 <a href="/login">登录页</a>。
+          登录成功后回到客户端页面，调用身份接口。
+          示例使用本地端口 8081，请按实际部署地址调整。
+        </p>
+        <pre><code>const sso = "http://localhost:8081";
+const response = await fetch(sso + "/api/auth/me", {
+  credentials: "include"
+});
+if (response.ok) {
+  const { username, permissions } = await response.json();
+  console.log(username, permissions);
+}</code></pre>
+        <p>
+          首次访问可能返回 401。
+          登录成功后，浏览器会携带 HttpOnly 的 <code>JWT_TOKEN</code> Cookie。
+          本地测试请统一使用 localhost。
+          默认允许的前端来源为 <code>http://localhost:5173</code> 和 <code>http://localhost:3000</code>，可用 <code>sso.origins</code> 配置。
+          Cookie 使用 SameSite=Lax，跨站 fetch 受浏览器限制。
+          登录页成功后进入 <code>/home</code>。
+        </p>
+
+        <h2 id="api">认证接口</h2>
+
+        <h3>POST /api/auth/register</h3>
+        <p>
+          公开注册。
+          发送 JSON，必填字段为 username、email、password，密码至少 8 个字符。
+          fullName 可选。
+        </p>
+        <pre><code>{
+  "username": "demo_user",
+  "email": "demo@example.test",
+  "password": "&lt;测试密码&gt;",
+  "fullName": "Demo User"
+}</code></pre>
+        <p>
+          201 返回 userId、username、email 和 message。
+          字段无效、用户名或邮箱重复时返回 400。
+        </p>
+
+        <h3>POST /api/auth/login</h3>
+        <p>
+          以 <code>Content-Type: application/json</code> 提交凭据。
+          200 返回 token、username、email、fullName 和 message，同时写入 Cookie。
+          缺少凭据返回 400，认证失败返回 401。
+        </p>
+        <pre><code>{
+  "username": "demo_user",
+  "password": "&lt;测试密码&gt;"
+}</code></pre>
+
+        <h3>GET /api/auth/me · GET /api/auth/validate</h3>
+        <p>
+          两者返回相同的身份信息。
+          validate 要求已登录，me 还要求 profile:read 权限。
+          服务端客户端可使用登录响应中的 token 发送 Bearer 请求。
+        </p>
+        <pre><code>GET /api/auth/validate
+Authorization: Bearer &lt;token&gt;
+
+{
+  "valid": true,
+  "username": "demo_user",
+  "roles": [
+    "USER"
+  ],
+  "permissions": [
+    "profile:read"
+  ]
+}</code></pre>
+
+        <h2 id="admin">管理与退出</h2>
+
+        <h3>GET /api/admin/users/stats</h3>
+        <p>
+          需要 users:read 权限。
+          200 返回 total 和 active 两个用户数。
+          未登录返回 401，已登录但权限不足返回 403。
+        </p>
+
+        <h3>POST /api/auth/logout</h3>
+        <p>已登录的前端可用以下代码退出。成功返回 204，浏览器会清除登录 Cookie。</p>
+        <pre><code>const base = "http://localhost:8080";
+const csrf = await fetch(base + "/api/auth/csrf", { credentials: "include" });
+if (!csrf.ok) throw new Error("无法获取退出凭证");
+const { headerName, token } = await csrf.json();
+const result = await fetch(base + "/api/auth/logout", {
+  method: "POST",
+  credentials: "include",
+  headers: { [headerName]: token }
+});
+if (result.status !== 204) throw new Error("退出失败");</code></pre>
+        <h3>POST /logout</h3>
+        <p>
+          浏览器退出时需提交有效的 CSRF 令牌。
+          成功后服务清除登录 Cookie，并以 302 跳转到 <code>/login?logout</code>。
+          已签发的 Bearer token 仍可用至过期。
+        </p>
+      </article>
+    </main>
+  </body>
+</html>

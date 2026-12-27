@@ -5,4 +5,4 @@ RUN rm -f /etc/apt/sources.list.d/yarn.list \
     && apt-get install -y --no-install-recommends maven default-mysql-client \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
-g
+

@@ -29,6 +29,28 @@
             max-width: 400px;
         }
 
+        .login-tabs {
+            display: flex;
+            margin-bottom: 24px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .login-tabs a {
+            flex: 1;
+            padding: 10px 0;
+            border-bottom: 3px solid transparent;
+            color: #555;
+            text-align: center;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .login-tabs a:hover,
+        .login-tabs a[aria-current="page"] {
+            border-bottom-color: #6651ad;
+            color: #59439f;
+        }
+
         .login-container h1 {
             text-align: center;
             color: #333;
@@ -118,7 +140,12 @@
 </head>
 <body>
     <div class="login-container">
+        <nav class="login-tabs" aria-label="页面导航">
+            <a href="/login" aria-current="page">登录</a>
+            <a href="/api-docs.html">API 文档</a>
+        </nav>
         <h1>登录</h1>
+        <p th:if="${param.registered}" class="demo-info" role="status">注册成功，请使用新账号登录。</p>
 
         <div class="demo-info">
             <strong>演示账号:</strong><br>
