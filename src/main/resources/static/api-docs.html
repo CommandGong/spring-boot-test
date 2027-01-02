@@ -110,9 +110,9 @@
         <p>
           先在同一浏览器打开 SSO 的 <a href="/login">登录页</a>。
           登录成功后回到客户端页面，调用身份接口。
-          示例使用本地端口 8081，请按实际部署地址调整。
+          示例使用本地端口 8080，请按实际部署地址调整。
         </p>
-        <pre><code>const sso = "http://localhost:8081";
+        <pre><code>const sso = "http://localhost:8080";
 const response = await fetch(sso + "/api/auth/me", {
   credentials: "include"
 });

@@ -2,11 +2,60 @@
 
 用 Java 17、Spring Boot 3.2.5、Spring Security、JPA 和 MySQL 8 实现同站点共享登录。两个前端都请求同一个认证服务，浏览器自动携带该服务的 HttpOnly Cookie。也可以用 Authorization 请求头传 Bearer JWT，显式请求头优先。
 
-## 运行
+## 在 Windows 台机用 Docker Compose 部署
+
+启动 Docker Desktop，确认它在运行 Linux 容器。在项目根目录打开 PowerShell，首次部署时生成数据库密码和 JWT 密钥。
+
+```powershell
+if (-not (Test-Path -LiteralPath .env)) {
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $config = foreach ($name in 'MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'JWT_SECRET') {
+            $bytes = New-Object byte[] 32
+            $rng.GetBytes($bytes)
+            $hex = [BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+            "$name=$hex"
+        }
+        $config | Set-Content -LiteralPath .env -Encoding ascii
+    } finally {
+        $rng.Dispose()
+    }
+}
+```
+
+如果已有 `.env`，请保留现有值，并确认其中有上面的三项。保存好此文件，更新应用时继续使用同一份。MySQL 首次初始化时设置数据库密码，保留数据卷时应保留与它对应的密码。
+
+```powershell
+docker compose up -d --build --wait
+docker compose ps
+```
+
+打开 [登录页](http://localhost:8080/login)，点“立即注册”创建账号。首次部署使用一个新的 MySQL 数据卷，Hibernate 会创建表。如需沿用台机或 Codespaces 的账号，请先导出旧数据库，再导入新数据库。
+
+Spring Boot 默认监听容器内的 8080，Compose 将它映射到台机的 `127.0.0.1:8080`。如果台机端口被占用，在 `.env` 加上 `APP_PORT=8081`，重新启动后访问 `http://localhost:8081/login`。自定义 CORS 时，在 `.env` 用 `SSO_ORIGINS` 指定逗号分隔的前端来源。使用默认来源时省略这个变量。浏览器里的应用地址和前端地址都使用 `localhost`。
+
+```powershell
+docker compose logs --tail 100 app mysql
+docker compose --profile db-tools down
+```
+
+`docker compose --profile db-tools down` 会停止服务并保留 MySQL 数据卷。更新代码后再运行 `docker compose up -d --build --wait`。
+
+### 用 phpMyAdmin 查看数据库
+
+```powershell
+docker compose up -d phpmyadmin
+```
+
+打开 [phpMyAdmin](http://localhost:8082)，用户名填 `springboot`，密码用根目录 `.env` 里的 `MYSQL_PASSWORD`。登录后在左侧选择 `springboot_login` → `users`。phpMyAdmin 通过 Docker 内部网络连接 MySQL，只在台机本地开放 Web 页面。
+
+如果 8082 已被占用，在 `.env` 中设置 `PHPMYADMIN_PORT`，然后重新启动 phpMyAdmin。用完可以通过 `docker compose stop phpmyadmin` 单独停止它。
+
+## 用 Maven 运行
 
 1. 在 MySQL 执行 `CREATE DATABASE IF NOT EXISTS springboot_login;`。默认连接 localhost:3306，用户 root，密码从 DB_PASSWORD 读取，默认空。Hibernate 的 ddl-auto=update 会创建表或补充 is_admin 列，已有账号默认按普通用户处理。
 2. 使用 JDK 17 和 Maven 运行 `mvn test`。AuthApiTest 用模拟仓库，不依赖 MySQL。
-3. 运行 `mvn spring-boot:run`。未配置 JWT_SECRET 时，重启会生成新密钥，旧令牌失效。需要持久密钥时请设置至少 32 字节的随机密钥。
+3. 运行 `mvn spring-boot:run`，默认端口是 8080。未配置 JWT_SECRET 时，重启会生成新密钥，旧令牌失效。需要持久密钥时请设置至少 32 字节的随机密钥。
 
 ## 动手验证
 
